@@ -6,7 +6,13 @@ Lee transacciones en formato JSON Lines, aplana los campos anidados de
 """
 
 import pandas as pd
+import logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+)
 
+logger = logging.getLogger(__name__)
 
 def load_data(path: str) -> pd.DataFrame:
     """Carga un archivo JSON Lines y aplana sus campos anidados en columnas."""
@@ -66,25 +72,38 @@ def save_to_parquet(data: pd.DataFrame, path_output: str) -> None:
 
 
 def main():
-    """Ejecuta el pipeline completo: carga, transforma, agrega y exporta."""
-    path = 'raw\\input\\transactions_50k.jsonl'
-    data = load_data(path)
+    try:
 
-    columns_dict = {
-        "payment_method_type.type": "payment_type",
-        "payment_method_type.extra.bin": "card_bin",
-        "payment_method_type.extra.card_holder": "card_holder",
-        "payment_method_type.extra.is_three_ds": "is_three_ds",
-        "payment_method_type.extra.unique_code": "unique_code",
-        "payment_method_type.extra.three_ds_auth_type": "three_ds_auth_type",
-        "payment_method_type.extra.external_identifier": "external_identifier",
-        "payment_method_type.extra.processor_response_code": "processor_response_code",
-        "payment_method_type.extra.authorizer_transaction_id": "authorizer_transaction_id",
-        "payment_method_type.installments": "installments",
-    }
+        """Ejecuta el pipeline completo: carga, transforma, agrega y exporta."""
 
-    data = rename_columns(columns_dict, data)
-    data = parse_date(data)
-    resumen = aggregate_data(['date', 'anio', 'mes', 'dia', 'card_bin'], data)
+        logger.info("Iniciando pipeline de agregación de transacciones aprobadas.")
+        path = 'raw\\input\\transactions_50k.jsonl'
+        logger.info(f"Cargando datos desde {path}.")
 
-    save_to_parquet(resumen, 'raw\\output\\resumen.parquet')
+        logger.info("Cargando datos desde archivo JSON Lines.")
+        data = load_data(path)
+
+        columns_dict = {
+            "payment_method_type.type": "payment_type",
+            "payment_method_type.extra.bin": "card_bin",
+            "payment_method_type.extra.card_holder": "card_holder",
+            "payment_method_type.extra.is_three_ds": "is_three_ds",
+            "payment_method_type.extra.unique_code": "unique_code",
+            "payment_method_type.extra.three_ds_auth_type": "three_ds_auth_type",
+            "payment_method_type.extra.external_identifier": "external_identifier",
+            "payment_method_type.extra.processor_response_code": "processor_response_code",
+            "payment_method_type.extra.authorizer_transaction_id": "authorizer_transaction_id",
+            "payment_method_type.installments": "installments",
+        }
+
+    
+        logger.info("Renombrando columnas.")
+        data = rename_columns(columns_dict, data)
+        data = parse_date(data)
+        logger.info("Agrupando datos")
+        resumen = aggregate_data(['date', 'anio', 'mes', 'dia', 'card_bin'], data)
+        logger.info("Guardando datos en formato Parquet")
+        save_to_parquet(resumen, 'raw\\output\\resumen.parquet')
+
+    except Exception as e:
+        logger.error(f"Error: {e}")
